@@ -1,0 +1,657 @@
+
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>DINÁMITA POS — Single File</title>
+<style>
+:root{
+  --bg:#ffffff;
+  --fg:#121212;
+  --muted:#6b7280;
+  --brand:#e10600;
+  --card:#f8f8f8;
+  --border:#e5e7eb;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;color:var(--fg);background:var(--bg)}
+.container{max-width:980px;margin:0 auto;padding:16px}
+.topbar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:5}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .icon{width:36px;height:36px;border-radius:10px;background:#111;position:relative;box-shadow:0 0 0 3px #e10600 inset}
+.logo .title{line-height:1}
+.logo .title b{display:block;font-size:14px;letter-spacing:1px;color:#111}
+.logo .title span{display:block;font-size:12px;color:#e10600;font-weight:800;letter-spacing:1px;margin-top:-2px}
+.auth{margin-left:auto;display:flex;gap:8px}
+.auth input{height:38px;padding:0 12px;border:1px solid var(--border);border-radius:10px;outline:none;width:210px}
+.btn{height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:#fff;font-weight:600}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.ghost{background:#fff}
+h1{font-size:34px;margin:22px 4px 12px}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:16px;display:flex;align-items:center;gap:12px}
+.card .emoji{font-size:22px}
+.card .label{font-size:18px;font-weight:700}
+@media(min-width:680px){ .grid{grid-template-columns:repeat(2,1fr)} }
+.badge{font-size:12px;padding:4px 8px;border-radius:999px;border:1px solid var(--border);background:#fff}
+.badge.vip{border-color:#c9a227;background:#fff7cc}
+.badge.socio{border-color:#c53030;background:#ffe5e5}
+.tabbar{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
+.tabbar .tab{padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:#fff;font-weight:600}
+.tab.active{background:#111;color:#fff;border-color:#111}
+.table{width:100%;border-collapse:collapse}
+.table th,.table td{border-bottom:1px solid var(--border);padding:10px 8px;text-align:left}
+.table th{font-size:12px;color:#374151;text-transform:uppercase;letter-spacing:.02em}
+.row-actions{display:flex;gap:6px}
+.input, select, textarea{width:100%;height:38px;border:1px solid var(--border);border-radius:10px;padding:0 10px;outline:none;background:#fff}
+textarea{height:76px;padding:10px}
+label{font-size:12px;color:#4b5563;font-weight:700;margin:8px 2px;display:block}
+.section{background:#fff;border:1px solid var(--border);border-radius:16px;padding:12px;margin:10px 0}
+footer{padding:32px 16px;text-align:center;color:#6b7280}
+.hidden{display:none !important}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:16px;z-index:50}
+.modal .panel{width:min(680px,96%);background:#fff;border-radius:14px;border:1px solid var(--border);box-shadow:0 20px 60px rgba(0,0,0,.25);}
+.modal .head{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+.modal .body{padding:12px 14px}
+.modal .actions{padding:12px 14px;border-top:1px solid var(--border);display:flex;justify-content:flex-end;gap:8px}
+.ticket{border:1px dashed #d1d5db;border-radius:12px;padding:12px;background:#fafafa}
+.notice{font-size:12px;color:#b00020;margin-left:8px;font-weight:700}
+hr.sep{border:0;border-top:1px dashed #ddd;margin:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kpi{background:#fff;border:1px solid var(--border);border-radius:12px;padding:10px;text-align:center}
+.kpi b{font-size:18px}
+.small{font-size:12px;color:#6b7280}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="logo">
+    <div class="icon"></div>
+    <div class="title"><b>DINÁMITA</b><span>POS</span></div>
+  </div>
+  <div class="notice" id="modeNotice">Modo Seguro (sin impresora)</div>
+  <div class="auth">
+    <input id="email" placeholder="tu correo">
+    <button id="login" class="btn primary">Entrar</button>
+  </div>
+</header>
+
+<main class="container">
+  <h1 id="viewTitle">Menú Principal</h1>
+  <section id="home" class="grid">
+    <button class="card" onclick="nav('ventas')"><div class="emoji">🛒</div><div class="label">Ventas</div></button>
+    <button class="card" onclick="nav('inventario')"><div class="emoji">📦</div><div class="label">Inventario (Productos)</div></button>
+    <button class="card" onclick="nav('servicios')"><div class="emoji">🧾</div><div class="label">Inventario (Servicios)</div></button>
+    <button class="card" onclick="nav('membresias')"><div class="emoji">💳</div><div class="label">Control de Mensualidad</div></button>
+    <button class="card" onclick="nav('clientes')"><div class="emoji">👤</div><div class="label">Clientes</div></button>
+    <button class="card" onclick="nav('reportes')"><div class="emoji">📊</div><div class="label">Reportes</div></button>
+    <button class="card" onclick="nav('config')"><div class="emoji">⚙️</div><div class="label">Configuración</div></button>
+  </section>
+
+  <!-- VENTAS -->
+  <section id="ventas" class="hidden">
+    <div class="tabbar">
+      <button id="tabCatProd" class="tab active" onclick="toggleCat('prod')">Catálogo</button>
+      <button id="tabCatServ" class="tab" onclick="toggleCat('serv')">Servicios</button>
+      <div style="margin-left:auto"></div>
+      <select id="payMethod" class="input" style="width:150px">
+        <option>Efectivo</option><option>Tarjeta</option><option>Transferencia</option>
+      </select>
+      <button class="btn primary" onclick="checkout()">Cobrar</button>
+    </div>
+    <div id="catalogo"></div>
+    <div class="section">
+      <h3>Carrito</h3>
+      <table class="table" id="cartTable"><thead><tr><th>Artículo</th><th>Cant</th><th>P.U.</th><th>Subt.</th><th></th></tr></thead><tbody></tbody></table>
+      <div style="text-align:right;margin-top:8px"><b>Total: $ <span id="cartTotal">0</span></b></div>
+    </div>
+  </section>
+
+  <!-- INVENTARIO PRODUCTOS -->
+  <section id="inventario" class="hidden">
+    <div class="section">
+      <h3>Agregar / Editar Producto</h3>
+      <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+        <div>
+          <label>SKU</label><input id="prdSku" class="input">
+          <label>Nombre</label><input id="prdName" class="input">
+          <label>Categoría</label>
+          <select id="prdCat" class="input">
+            <option>Agua</option><option>Hidratante</option><option>Energética</option><option>Suplemento</option>
+          </select>
+        </div>
+        <div>
+          <label>Precio ($)</label><input id="prdPrice" type="number" class="input">
+          <label>Stock</label><input id="prdStock" type="number" class="input">
+          <label>Imagen (URL)</label><input id="prdImg" placeholder="https://..." class="input">
+        </div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn primary" onclick="saveProduct()">Guardar</button>
+        <button class="btn" onclick="clearProductForm()">Limpiar</button>
+      </div>
+    </div>
+    <div class="section">
+      <h3>Listado</h3>
+      <table class="table" id="tblProducts"><thead><tr><th>SKU</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- INVENTARIO SERVICIOS -->
+  <section id="servicios" class="hidden">
+    <div class="section">
+      <h3>Servicios (editable)</h3>
+      <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+        <div>
+          <label>Nombre del servicio</label><input id="srvName" class="input">
+        </div>
+        <div>
+          <label>Precio ($)</label><input id="srvPrice" type="number" class="input">
+        </div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn primary" onclick="saveService()">Guardar</button>
+        <button class="btn" onclick="clearServiceForm()">Limpiar</button>
+      </div>
+    </div>
+    <div class="section">
+      <h3>Listado de servicios</h3>
+      <table class="table" id="tblServices"><thead><tr><th>Servicio</th><th>Precio</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- CLIENTES -->
+  <section id="clientes" class="hidden">
+    <div class="section">
+      <h3>Registro de cliente</h3>
+      <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+        <div>
+          <label>Nombre</label><input id="clName" class="input">
+          <label>Correo</label><input id="clEmail" class="input">
+          <label>Teléfono</label><input id="clPhone" class="input">
+          <label>Edad (años)</label><input id="clEdad" type="number" class="input">
+          <label>Peso (kg)</label><input id="clPeso" type="number" step="0.1" class="input">
+        </div>
+        <div>
+          <label>Certificado médico</label>
+          <select id="clCert" class="input"><option>Sí</option><option>No</option></select>
+          <label>Padecimientos</label><textarea id="clPade"></textarea>
+          <label>Observaciones del gym</label><textarea id="clObs"></textarea>
+          <label>Mostrar datos en ticket</label>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <label><input type="checkbox" id="showEdad"> Edad</label>
+            <label><input type="checkbox" id="showPeso"> Peso</label>
+            <label><input type="checkbox" id="showCert"> Certificado</label>
+          </div>
+        </div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn primary" onclick="saveClient()">Guardar</button>
+        <button class="btn" onclick="clearClientForm()">Limpiar</button>
+      </div>
+    </div>
+    <div class="section">
+      <h3>Clientes</h3>
+      <table class="table" id="tblClients"><thead><tr><th>Nombre</th><th>Correo</th><th>Teléfono</th><th>Tier</th><th>Puntos</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- MEMBRESÍAS -->
+  <section id="membresias" class="hidden">
+    <div class="section">
+      <h3>Asignar / renovar mensualidad</h3>
+      <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+        <div>
+          <label>Cliente</label>
+          <select id="mmClient" class="input"></select>
+          <label>Plan</label>
+          <select id="mmPlan" class="input">
+            <option value="Mensualidad normal|350">Mensualidad normal $350</option>
+            <option value="Mensualidad socios|300">Mensualidad socios $300</option>
+            <option value="Mensualidad VIP|250">Mensualidad VIP $250</option>
+            <option value="Semana normal|150">Semana normal $150</option>
+            <option value="Semana socios|130">Semana socios $130</option>
+            <option value="Semana VIP|100">Semana VIP $100</option>
+            <option value="Visita normal|50">Visita normal $50</option>
+            <option value="Visita socio|30">Visita socio $30</option>
+            <option value="Visita VIP|25">Visita VIP $25</option>
+          </select>
+        </div>
+        <div>
+          <label>Fecha inicio</label><input type="date" id="mmStart" class="input">
+          <label>Días de gracia</label><input type="number" id="mmGrace" value="1" class="input">
+        </div>
+      </div>
+      <div style="margin-top:10px;display:flex;gap:8px">
+        <button class="btn primary" onclick="saveMembership()">Guardar / Renovar</button>
+      </div>
+    </div>
+    <div class="section">
+      <h3>Vigencias</h3>
+      <table class="table" id="tblMemberships"><thead><tr><th>Cliente</th><th>Plan</th><th>Inicio</th><th>Fin</th><th>Status</th><th></th></tr></thead><tbody></tbody></table>
+    </div>
+  </section>
+
+  <!-- REPORTES -->
+  <section id="reportes" class="hidden">
+    <div class="kpis">
+      <div class="kpi"><div class="small">Ventas (hoy)</div><b id="kpiToday">$0</b></div>
+      <div class="kpi"><div class="small">Ventas (total)</div><b id="kpiTotal">$0</b></div>
+    </div>
+    <div class="section">
+      <h3>Totales por forma de pago</h3>
+      <table class="table"><thead><tr><th>Pago</th><th>Ingreso</th></tr></thead>
+        <tbody id="tblPayTotals"></tbody></table>
+    </div>
+    <div class="section">
+      <h3>Top Productos / Clientes</h3>
+      <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+        <div>
+          <table class="table" id="topProducts"><thead><tr><th>Producto</th><th>Cant</th></tr></thead><tbody></tbody></table>
+        </div>
+        <div>
+          <table class="table" id="topClients"><thead><tr><th>Cliente</th><th>Total</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIGURACIÓN -->
+  <section id="config" class="hidden">
+    <div class="section">
+      <h3>Seguridad y marca</h3>
+      <label>Correos autorizados (separados por coma)</label>
+      <input id="cfgEmails" class="input">
+      <label>Nombre del gimnasio</label>
+      <input id="cfgGym" class="input">
+      <label>Modo impresión</label>
+      <select id="cfgPrint" class="input"><option value="safe">Seguro (sin impresora)</option><option value="none">Ocultar ticket</option></select>
+      <div style="margin-top:10px"><button class="btn primary" onclick="saveConfig()">Guardar</button></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- TICKET MODAL -->
+<div id="ticketModal" class="modal hidden">
+  <div class="panel">
+    <div class="head"><b>DINÁMITA GYM — Ticket</b><button class="btn" id="tkX">×</button></div>
+    <div class="body">
+      <div id="ticketArea" class="ticket"></div>
+    </div>
+    <div class="actions"><button class="btn primary" id="tkClose">Cerrar</button></div>
+  </div>
+</div>
+
+<footer>Hecho para DINÁMITA GYM · Almacenamiento local (sin internet)</footer>
+
+<script>
+const $ = sel => document.querySelector(sel);
+const state = {
+  user:null,
+  data: load() || seed(),
+  cart: []
+};
+
+function seed(){
+  return {
+    settings:{
+      emails:['enri290@gmail.com','dinamitagym00@gmail.com'],
+      gymName:'DINÁMITA GYM',
+      printMode:'safe'
+    },
+    products:[
+      {id:id(), sku:'758104001972', name:'Agua Bonafont 1L', category:'Agua', price:14, stock:20},
+      {id:id(), sku:'758104000159', name:'Agua Bonafont 2L', category:'Agua', price:20, stock:20},
+      {id:id(), sku:'758104005796', name:'Agua Bonafont 1.5L', category:'Agua', price:16, stock:20},
+      {id:id(), sku:'037617310649', name:'Gatorade 600ml', category:'Hidratante', price:20, stock:20},
+      {id:id(), sku:'0237433', name:'Gatorade 1L', category:'Hidratante', price:26, stock:20},
+      {id:id(), sku:'75030227753', name:'Volt Blue', category:'Energética', price:22, stock:20},
+      {id:id(), sku:'75030227754', name:'Volt Yellow', category:'Energética', price:22, stock:20},
+      {id:id(), sku:'75030227755', name:'Volt Pink', category:'Energética', price:22, stock:20},
+      {id:id(), sku:'75011125104', name:'Electrolit', category:'Hidratante', price:25, stock:20},
+      {id:id(), sku:'T-WHEY', name:'T Proteína Whey', category:'Suplemento', price:25, stock:20},
+      {id:id(), sku:'T-MASS', name:'T Proteína Mass', category:'Suplemento', price:35, stock:20},
+      {id:id(), sku:'OX', name:'Óxido', category:'Suplemento', price:25, stock:20},
+    ],
+    services:[
+      {id:id(), name:'Mensualidad normal', price:350},
+      {id:id(), name:'Mensualidad socios', price:300},
+      {id:id(), name:'Mensualidad VIP', price:250},
+      {id:id(), name:'Semana normal', price:150},
+      {id:id(), name:'Semana socios', price:130},
+      {id:id(), name:'Semana VIP', price:100},
+      {id:id(), name:'Visita normal', price:50},
+      {id:id(), name:'Visita socio', price:30},
+      {id:id(), name:'Visita VIP', price:25},
+    ],
+    clients:[],
+    memberships:[],
+    sales:[]
+  };
+}
+
+function id(){ return Math.random().toString(36).slice(2,10); }
+function save(){ localStorage.setItem('dinamitaPOS', JSON.stringify(state.data)); }
+function load(){ try{ return JSON.parse(localStorage.getItem('dinamitaPOS')); }catch(e){ return null; } }
+
+function toast(msg){ alert(msg); }
+
+/* NAV */
+function nav(view){
+  document.querySelectorAll('main section').forEach(s=>s.classList.add('hidden'));
+  $('#'+view).classList.remove('hidden');
+  $('#viewTitle').textContent = {
+    home:'Menú Principal', ventas:'Ventas', inventario:'Inventario (Productos)',
+    servicios:'Inventario (Servicios)', clientes:'Clientes', membresias:'Control de Mensualidad',
+    reportes:'Reportes', config:'Configuración'
+  }[view] || 'Menú';
+  if(view==='ventas') renderCatalog();
+  if(view==='inventario') renderProducts();
+  if(view==='servicios') renderServices();
+  if(view==='clientes') renderClients();
+  if(view==='membresias') renderMemberships();
+  if(view==='reportes') renderReports();
+}
+function go(v){ nav(v); }
+
+/* LOGIN */
+$('#login').onclick = ()=>{
+  const email = $('#email').value.trim().toLowerCase();
+  const ok = state.data.settings.emails.map(e=>e.toLowerCase()).includes(email);
+  if(!ok){ alert('Correo no autorizado'); return; }
+  state.user = email;
+  $('.auth').innerHTML = `<span class="badge">Bienvenido, ${email}</span>`;
+  nav('home');
+};
+/* HOME default */
+nav('home');
+
+/* CATALOGO / CARRITO */
+let catMode='prod';
+function toggleCat(m){ catMode=m; $('#tabCatProd').classList.toggle('active', m==='prod'); $('#tabCatServ').classList.toggle('active', m==='serv'); renderCatalog(); }
+function renderCatalog(){
+  const wrap = $('#catalogo');
+  const items = (catMode==='prod'? state.data.products : state.data.services);
+  const rows = items.map(it=>{
+    const stock = (it.stock??'∞');
+    return `<div class="card" style="justify-content:space-between">
+      <div><div style="font-weight:800">${it.name}</div>
+      <div class="small">${catMode==='prod'?it.category:'Servicio'} · $${it.price} ${catMode==='prod'?`· Stock: ${stock}`:''}</div></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn" onclick="addToCart('${catMode}','${it.id}')">Agregar</button>
+      </div>
+    </div>`;
+  }).join('');
+  wrap.innerHTML = rows || '<div class="small">Sin elementos</div>';
+  renderCart();
+}
+function addToCart(type,idv){
+  const list = (type==='prod'? state.data.products : state.data.services);
+  const it = list.find(x=>x.id===idv);
+  if(!it){ return; }
+  if(type==='prod' && it.stock<=0){ toast('Sin stock'); return; }
+  const existente = state.cart.find(x=>x.type===type && x.id===idv);
+  if(existente){ existente.qty++; } else { state.cart.push({type,id:idv,name:it.name,price:it.price,qty:1}); }
+  renderCart();
+}
+function renderCart(){
+  const tbody = $('#cartTable tbody');
+  tbody.innerHTML = state.cart.map((c,i)=>{
+    const subt = (c.qty*c.price).toFixed(2);
+    return `<tr><td>${c.name}</td><td>${c.qty}</td><td>$${c.price}</td><td>$${subt}</td>
+      <td class="row-actions"><button class="btn" onclick="qty(${i},-1)">-</button><button class="btn" onclick="qty(${i},1)">+</button><button class="btn" onclick="delCart(${i})">x</button></td></tr>`
+  }).join('');
+  const total = state.cart.reduce((t,c)=>t+c.qty*c.price,0);
+  $('#cartTotal').textContent = total.toFixed(2);
+}
+function qty(i,d){ state.cart[i].qty += d; if(state.cart[i].qty<=0) state.cart.splice(i,1); renderCart(); }
+function delCart(i){ state.cart.splice(i,1); renderCart(); }
+
+function checkout(){
+  if(state.cart.length===0){ toast('Carrito vacío'); return; }
+  const pm = $('#payMethod').value;
+  const total = state.cart.reduce((t,c)=>t+c.qty*c.price,0);
+  // actualizar stock de productos
+  state.cart.forEach(c=>{
+    if(c.type==='prod'){
+      const p = state.data.products.find(x=>x.id===c.id);
+      if(p) p.stock = Math.max(0, (p.stock||0) - c.qty);
+    }
+  });
+  // venta
+  const venta = {id:id(), date:new Date().toISOString(), payment:pm, items:JSON.parse(JSON.stringify(state.cart)), total:Number(total.toFixed(2))};
+  state.data.sales.push(venta);
+  save();
+  // limpiar carrito
+  state.cart = [];
+  renderCart();
+  // ticket
+  showTicket(venta);
+}
+
+/* TICKET (Modo seguro: solo cerrar) */
+const ticketModal = $('#ticketModal');
+$('#tkClose').onclick = closeModal; $('#tkX').onclick = closeModal;
+ticketModal.addEventListener('click',(e)=>{ const panel=e.target.closest('.panel'); if(!panel) closeModal(); });
+document.addEventListener('keydown',(e)=>{ if(e.key==='Escape') closeModal(); });
+function showTicket(venta){
+  const gym = state.data.settings.gymName || 'DINÁMITA GYM';
+  let html = `<div><div style="font-weight:800;font-size:18px">${gym}</div><div class="small">${new Date(venta.date).toLocaleString()}</div><hr class="sep">`;
+  html += `<table class="table" style="width:100%"><thead><tr><th>Concepto</th><th>Cant</th><th>P.U.</th><th>Subt.</th></tr></thead><tbody>`;
+  venta.items.forEach(it=>{
+    html += `<tr><td>${it.name}</td><td>${it.qty}</td><td>$${it.price}</td><td>$${(it.qty*it.price).toFixed(2)}</td></tr>`;
+  });
+  html += `</tbody></table><div style="text-align:right;font-weight:800;margin-top:6px">Total: $${venta.total.toFixed(2)}</div>`;
+  html += `<div class="small" style="margin-top:8px">Gracias por tu compra 💥</div></div>`;
+  $('#ticketArea').innerHTML = html;
+  ticketModal.classList.remove('hidden');
+  // autocierre extra por si acaso
+  setTimeout(()=>{ closeModal(); }, 2000);
+}
+function closeModal(){ ticketModal.classList.add('hidden'); nav('home'); }
+
+/* INVENTARIO PRODUCTOS */
+function clearProductForm(){ $('#prdSku').value=''; $('#prdName').value=''; $('#prdCat').value='Agua'; $('#prdPrice').value=''; $('#prdStock').value=''; $('#prdImg').value=''; _editP=null; }
+let _editP = null;
+function saveProduct(){
+  const sku=$('#prdSku').value.trim(), name=$('#prdName').value.trim(), cat=$('#prdCat').value, price=Number($('#prdPrice').value||0), stock=Number($('#prdStock').value||0), img=$('#prdImg').value.trim();
+  if(!name){ toast('Nombre requerido'); return; }
+  if(_editP){ Object.assign(_editP, {sku,name,category:cat,price,stock,image:img}); }
+  else{ state.data.products.push({id:id(), sku, name, category:cat, price, stock, image:img}); }
+  save(); clearProductForm(); renderProducts();
+}
+function renderProducts(){
+  const tb = $('#tblProducts tbody'); tb.innerHTML='';
+  state.data.products.forEach(p=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${p.sku||''}</td><td>${p.name}</td><td>${p.category}</td><td>$${p.price}</td><td>${p.stock}</td>
+      <td class="row-actions"><button class="btn" onclick="editProduct('${p.id}')">Editar</button>
+      <button class="btn" onclick="delProduct('${p.id}')">Borrar</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+function editProduct(idv){
+  const p = state.data.products.find(x=>x.id===idv); if(!p) return;
+  _editP = p; $('#prdSku').value=p.sku||''; $('#prdName').value=p.name; $('#prdCat').value=p.category; $('#prdPrice').value=p.price; $('#prdStock').value=p.stock; $('#prdImg').value=p.image||'';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function delProduct(idv){ state.data.products = state.data.products.filter(x=>x.id!==idv); save(); renderProducts(); }
+
+/* SERVICIOS */
+let _editS=null;
+function clearServiceForm(){ $('#srvName').value=''; $('#srvPrice').value=''; _editS=null; }
+function saveService(){
+  const name=$('#srvName').value.trim(), price=Number($('#srvPrice').value||0);
+  if(!name){ toast('Servicio requerido'); return; }
+  if(_editS){ Object.assign(_editS,{name,price}); }
+  else{ state.data.services.push({id:id(), name, price}); }
+  save(); clearServiceForm(); renderServices();
+}
+function renderServices(){
+  const tb = $('#tblServices tbody'); tb.innerHTML='';
+  state.data.services.forEach(s=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${s.name}</td><td>$${s.price}</td>
+      <td class="row-actions"><button class="btn" onclick="editService('${s.id}')">Editar</button>
+      <button class="btn" onclick="delService('${s.id}')">Borrar</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+function editService(idv){ const s=state.data.services.find(x=>x.id===idv); if(!s)return; _editS=s; $('#srvName').value=s.name; $('#srvPrice').value=s.price; }
+function delService(idv){ state.data.services=state.data.services.filter(x=>x.id!==idv); save(); renderServices(); }
+
+/* CLIENTES */
+let _editC=null;
+function clearClientForm(){
+  $('#clName').value=''; $('#clEmail').value=''; $('#clPhone').value=''; $('#clEdad').value=''; $('#clPeso').value='';
+  $('#clCert').value='Sí'; $('#clPade').value=''; $('#clObs').value=''; $('#showEdad').checked=false; $('#showPeso').checked=false; $('#showCert').checked=false; _editC=null;
+}
+function saveClient(){
+  const obj={
+    id: _editC? _editC.id : id(),
+    name: $('#clName').value.trim(),
+    email: $('#clEmail').value.trim(),
+    phone: $('#clPhone').value.trim(),
+    edad: Number($('#clEdad').value||0),
+    peso: Number($('#clPeso').value||0),
+    certificado: $('#clCert').value==='Sí',
+    padecimientos: $('#clPade').value.trim(),
+    observaciones: $('#clObs').value.trim(),
+    showTicket:{edad:$('#showEdad').checked, peso:$('#showPeso').checked, cert:$('#showCert').checked},
+    tier: null, points: 0
+  };
+  if(!obj.name){ toast('Nombre requerido'); return; }
+  if(_editC){ Object.assign(_editC,obj); } else { state.data.clients.push(obj); }
+  save(); clearClientForm(); renderClients();
+}
+function renderClients(){
+  const tb = $('#tblClients tbody'); tb.innerHTML='';
+  state.data.clients.forEach(c=>{
+    const badge = c.tier==='VIP'?'<span class="badge vip">VIP</span>' : (c.tier==='Socio'?'<span class="badge socio">Socio</span>':'');
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${c.name}</td><td>${c.email||''}</td><td>${c.phone||''}</td><td>${badge}</td><td>${c.points||0}</td>
+      <td class="row-actions"><button class="btn" onclick="editClient('${c.id}')">Editar</button>
+      <button class="btn" onclick="delClient('${c.id}')">Borrar</button></td>`;
+    tb.appendChild(tr);
+  });
+  // llenar select de membresías
+  const sel = $('#mmClient'); sel.innerHTML = state.data.clients.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+}
+function editClient(idv){
+  const c = state.data.clients.find(x=>x.id===idv); if(!c) return;
+  _editC=c;
+  $('#clName').value=c.name; $('#clEmail').value=c.email||''; $('#clPhone').value=c.phone||''; $('#clEdad').value=c.edad||''; $('#clPeso').value=c.peso||'';
+  $('#clCert').value=c.certificado?'Sí':'No'; $('#clPade').value=c.padecimientos||''; $('#clObs').value=c.observaciones||'';
+  $('#showEdad').checked=c.showTicket?.edad; $('#showPeso').checked=c.showTicket?.peso; $('#showCert').checked=c.showTicket?.cert;
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function delClient(idv){ state.data.clients = state.data.clients.filter(x=>x.id!==idv); save(); renderClients(); }
+
+/* MEMBRESÍAS */
+function addMonths(date, n){
+  const d=new Date(date); const t=d.getDate(); d.setMonth(d.getMonth()+n);
+  if(d.getDate()<t){ d.setDate(0); } // ajuste fin de mes
+  return d;
+}
+function saveMembership(){
+  const cid = $('#mmClient').value; if(!cid){ toast('Selecciona cliente'); return; }
+  const planStr = $('#mmPlan').value; const [plan,priceStr] = planStr.split('|'); const price = Number(priceStr||0);
+  const start = $('#mmStart').value ? new Date($('#mmStart').value) : new Date();
+  const grace = Number($('#mmGrace').value||1);
+  let end;
+  if(plan.startsWith('Mensualidad')) end = addMonths(start,1);
+  else if(plan.startsWith('Semana')){ end = new Date(start); end.setDate(end.getDate()+7); }
+  else { end = new Date(start); } // visita
+  const m = {id:id(), clientId:cid, plan, price, start:start.toISOString().slice(0,10), end:end.toISOString().slice(0,10), grace, status:'Activa'};
+  // ventas registro
+  state.data.sales.push({id:id(), date:new Date().toISOString(), payment:'Efectivo', items:[{type:'service',id:'memb',name:plan,qty:1,price,}], total:price});
+  save();
+  state.data.memberships.push(m);
+  save();
+  renderMemberships(); renderReports();
+  toast('Membresía guardada');
+}
+function renderMemberships(){
+  const tb = $('#tblMemberships tbody'); tb.innerHTML='';
+  const today = new Date().toISOString().slice(0,10);
+  state.data.memberships.forEach(m=>{
+    const c = state.data.clients.find(x=>x.id===m.clientId); const name = c?c.name:'—';
+    // calcular estado
+    let status = 'Activa';
+    if(today > m.end){
+      // días de gracia
+      const endPlus = new Date(m.end); endPlus.setDate(endPlus.getDate()+ (m.grace||0));
+      status = (new Date(today) <= endPlus) ? 'En gracia' : 'Vencida';
+    }
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${name}</td><td>${m.plan}</td><td>${m.start}</td><td>${m.end}</td><td>${status}</td>
+      <td class="row-actions"><button class="btn" onclick="renew('${m.id}')">Renovar</button><button class="btn" onclick="delMembership('${m.id}')">Borrar</button></td>`;
+    tb.appendChild(tr);
+  });
+}
+function renew(mid){
+  const m = state.data.memberships.find(x=>x.id===mid); if(!m) return;
+  const today = new Date();
+  const due = new Date(m.end);
+  let start = today;
+  // política: si paga dentro de gracia (<=1 día) se respeta fecha original; si no, desde hoy
+  const grace = m.grace||1; const endPlus = new Date(m.end); endPlus.setDate(endPlus.getDate()+grace);
+  if(today <= endPlus){ start = due; }
+  let end;
+  if(m.plan.startsWith('Mensualidad')) end = addMonths(start,1);
+  else if(m.plan.startsWith('Semana')){ end = new Date(start); end.setDate(end.getDate()+7); }
+  else { end = new Date(start); }
+  m.start = start.toISOString().slice(0,10); m.end = end.toISOString().slice(0,10); m.status='Activa';
+  save(); renderMemberships();
+}
+function delMembership(idv){ state.data.memberships = state.data.memberships.filter(x=>x.id!==idv); save(); renderMemberships(); }
+
+/* REPORTES */
+function money(n){ return '$'+Number(n||0).toFixed(2); }
+function renderReports(){
+  // totales
+  const today = new Date().toISOString().slice(0,10);
+  const todayTotal = state.data.sales.filter(s=>s.date.slice(0,10)===today).reduce((t,s)=>t+s.total,0);
+  const total = state.data.sales.reduce((t,s)=>t+s.total,0);
+  $('#kpiToday').textContent = money(todayTotal);
+  $('#kpiTotal').textContent = money(total);
+  // pagos
+  const byPay = {Efectivo:0, Tarjeta:0, Transferencia:0};
+  state.data.sales.forEach(s=>{ byPay[s.payment] = (byPay[s.payment]||0)+s.total; });
+  $('#tblPayTotals').innerHTML = Object.entries(byPay).map(([k,v])=>`<tr><td>${k}</td><td>${money(v)}</td></tr>`).join('');
+  // top productos
+  const prodCount = {};
+  state.data.sales.forEach(s=> s.items.forEach(it=>{ if(it.type==='prod'){ prodCount[it.name]=(prodCount[it.name]||0)+it.qty; } }));
+  $('#topProducts').querySelector('tbody').innerHTML = Object.entries(prodCount).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,q])=>`<tr><td>${n}</td><td>${q}</td></tr>`).join('') || '<tr><td colspan="2">—</td></tr>';
+  // top clientes (por ahora por total gastado si se vende con cliente en futuro)
+  const clientTotals = {};
+  // (placeholder: cuando vendas con cliente, sumar aquí)
+  $('#topClients').querySelector('tbody').innerHTML = Object.entries(clientTotals).length? Object.entries(clientTotals).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([n,v])=>`<tr><td>${n}</td><td>${money(v)}</td></tr>`).join('') : '<tr><td colspan="2">—</td></tr>';
+}
+
+/* CONFIG */
+function saveConfig(){
+  state.data.settings.emails = $('#cfgEmails').value.split(',').map(s=>s.trim()).filter(Boolean);
+  state.data.settings.gymName = $('#cfgGym').value.trim()||'DINÁMITA GYM';
+  state.data.settings.printMode = $('#cfgPrint').value;
+  save();
+  $('#modeNotice').textContent = state.data.settings.printMode==='safe' ? 'Modo Seguro (sin impresora)' : 'Ticket oculto';
+  toast('Configuración guardada');
+}
+function loadConfig(){
+  $('#cfgEmails').value = state.data.settings.emails.join(', ');
+  $('#cfgGym').value = state.data.settings.gymName||'';
+  $('#cfgPrint').value = state.data.settings.printMode||'safe';
+  $('#modeNotice').textContent = state.data.settings.printMode==='safe' ? 'Modo Seguro (sin impresora)' : 'Ticket oculto';
+}
+loadConfig();
+
+/* Inicializar vistas dependientes */
+renderProducts(); renderServices(); renderClients(); renderMemberships(); renderReports(); renderCatalog();
+</script>
+</body>
+</html>
